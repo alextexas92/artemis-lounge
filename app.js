@@ -1701,7 +1701,9 @@
           <div class="btn-row"><button class="btn small primary" data-popen="${esc(x.id)}">Open</button><button class="btn small" data-pcopy="${esc(x.id)}">Use again</button></div></div>`).join('') : '<div class="empty">No parties yet.</div>'}
         <h3>Start a new party</h3>
         ${presets.map((p, i) => `<button class="btn block" data-preset="${i}">From ${esc(p.label)}</button>`).join('')}
-        <button class="btn block" id="pNew">Blank party</button>`;
+        <button class="btn block" id="pNew">Blank party</button>
+        <h3>Party games</h3>
+        <button class="btn block" id="pGameLib">🎲 Browse party games</button>`;
       v.querySelectorAll('[data-mview]').forEach((b) => b.addEventListener('click', () => { ui.menuView = b.dataset.mview; render(); }));
       v.querySelectorAll('[data-popen]').forEach((b) => b.addEventListener('click', () => { ui.partyId = b.dataset.popen; render(); window.scrollTo(0, 0); }));
       v.querySelectorAll('[data-pcopy]').forEach((b) => b.addEventListener('click', () => {
@@ -1713,6 +1715,7 @@
         startParty(Object.assign(blankParty(), JSON.parse(JSON.stringify(pr.party)), { preset: pr.id }));
       }));
       $('#pNew', v).onclick = () => startParty(blankParty());
+      $('#pGameLib', v).onclick = () => openGames(null);
       return;
     }
     P.food.forEach((f) => { if (!f.id) f.id = uid(); });
@@ -1768,6 +1771,11 @@
       <div class="btn-row"><button class="btn primary" id="pShare">Guest link</button><button class="btn" id="pPrint">Print</button></div>
       <button class="btn block" id="pPrep">📝 Send my prep list</button>
       <button class="btn block" id="pPack">🧺 Everything to have on hand</button>
+      <h3>Games <span class="pill">only you see these</span></h3>
+      <p class="hint">Games stay off the guest link, the invite and the printed menu, so prizes stay a surprise.</p>
+      ${partyGames(P).map((g) => `<button class="card" data-pgame="${esc(g.id)}" style="margin:8px 0"><div class="title">${g.artie ? '🐾 ' : ''}${esc(g.name)}</div><div class="sub">${esc([g.players && `${g.players} players`, g.time].filter(Boolean).join(' · '))}</div></button>`).join('')}
+      <button class="btn block" id="pGames">🎲 Choose party games (${partyGames(P).length})</button>
+      ${partyGames(P).length ? '<button class="btn block" id="pGamePlan">📝 Send my game plan</button>' : ''}
       <button class="btn small danger" id="pClear" style="margin-top:12px">Delete this party</button>`;
     v.querySelectorAll('[data-mview]').forEach((b) => b.addEventListener('click', () => { ui.menuView = b.dataset.mview; render(); }));
     // Save as she types so Share or Print right after has the newest words
@@ -1794,6 +1802,9 @@
     $('#pShare', v).onclick = shareParty;
     $('#pPrint', v).onclick = printParty;
     $('#pPrep', v).onclick = sharePrep;
+    $('#pGames', v).onclick = () => openGames(P);
+    v.querySelectorAll('[data-pgame]').forEach((b) => b.addEventListener('click', () => openGame(b.dataset.pgame, P)));
+    const gp = $('#pGamePlan', v); if (gp) gp.onclick = () => shareGamePlan(P);
     $('#pPack', v).onclick = () => {
       const P = curParty();
       P.pack = P.pack || { n: P.guests || 10, done: [] };
@@ -1883,6 +1894,126 @@
     shareText(`${P.title} prep list`, `${P.title} prep list${P.date ? `, ${fmtDate(P.date)}` : ''}\n\n${(P.foodHead || 'Food').toUpperCase()}\n${food(false)}\n\n${(P.sweetHead || 'Desserts').toUpperCase()}\n${food(true)}\n\nDRINKS\n${drinks || 'No drinks picked yet.'}`);
   }
 
+  // ── Party games ──────────────────────────────────────────────────────
+  // Host only. Games never go on the guest link, the invite or the printed menu.
+  const allGames = () => (window.AL_GAMES || []).concat(state.myGames || []);
+  const gameById = (id) => allGames().find((g) => g.id === id);
+  const catName = (c) => ((window.AL_GAME_CATS || []).find((x) => x[0] === c) || [c, 'My games'])[1];
+  function partyGames(P) {
+    if (!Array.isArray(P.games)) P.games = P.preset === 'holiday-2026' ? ['artie-boxing', 'artie-leftright'] : [];
+    return P.games.map(gameById).filter(Boolean);
+  }
+  const lrMark = (t) => esc(t).replace(/\b(LEFT|RIGHT)\b/g, '<b class="lr">$1</b>');
+  function openGames(P) {
+    const cats = [['all', 'All']].concat(window.AL_GAME_CATS || [], [['mine', 'My games']]);
+    const draw = () => {
+      const c = ui.gameCat || 'all';
+      const list = allGames().filter((g) => c === 'all' || (c === 'mine' ? g.mine : (g.cats || []).includes(c)));
+      const on = P ? partyGames(P).map((g) => g.id) : [];
+      openSheet(`<h2>Party games</h2>
+        <p class="hint">Only you see these. Games never show on the guest link, the invite or the printed menu.${P ? ` Tick a game to add it to ${esc(P.title)}.` : ''} Tap a name for the rules.</p>
+        <div class="chips">${cats.map(([k, n]) => `<button class="chip ${k === c ? 'on' : ''}" data-gcat="${k}">${esc(n)}</button>`).join('')}</div>
+        ${list.length ? list.map((g) => `<div class="check">${P ? `<input type="checkbox" data-gpick="${esc(g.id)}" ${on.includes(g.id) ? 'checked' : ''} aria-label="Add ${esc(g.name)} to the party">` : ''}<button class="linkish grow game-row" data-gopen="${esc(g.id)}"><b>${g.artie ? '🐾 ' : ''}${esc(g.name)}</b><span class="hint">${esc([g.players && `${g.players} players`, g.time].filter(Boolean).join(' · '))}</span></button></div>`).join('') : '<div class="empty">No games here yet.</div>'}
+        <button class="btn block" id="gAdd" style="margin-top:14px">＋ Add my own game</button>`, P ? () => render() : null);
+      document.querySelectorAll('[data-gcat]').forEach((b) => b.addEventListener('click', () => { ui.gameCat = b.dataset.gcat; draw(); }));
+      document.querySelectorAll('[data-gpick]').forEach((cb) => cb.addEventListener('change', () => {
+        partyGames(P);
+        P.games = P.games.filter((x) => x !== cb.dataset.gpick);
+        if (cb.checked) P.games.push(cb.dataset.gpick);
+        save();
+      }));
+      document.querySelectorAll('[data-gopen]').forEach((b) => b.addEventListener('click', () => openGame(b.dataset.gopen, P, draw)));
+      $('#gAdd').onclick = () => editGame(null, P, draw);
+    };
+    draw();
+  }
+  function openGame(id, P, back) {
+    const g = gameById(id); if (!g) return;
+    const inParty = P && partyGames(P).some((x) => x.id === id);
+    const list = (a) => a.map((x) => `<li>${esc(x)}</li>`).join('');
+    openSheet(`${back ? '<button class="linkish" id="gBack">‹ All games</button>' : ''}
+      <h2>${g.artie ? '🐾 ' : ''}${esc(g.name)}</h2>
+      ${g.kicker ? `<p class="hint">${esc(g.kicker)}</p>` : ''}
+      <p class="hint">${esc([g.players && `${g.players} players`, g.time, (g.cats || []).map(catName).join(', ')].filter(Boolean).join(' · '))}</p>
+      ${g.needs && g.needs.length ? `<h3>You need</h3><ul class="steps-list">${list(g.needs)}</ul>` : ''}
+      ${g.how && g.how.length ? `<h3>How to play</h3><ol class="steps-list">${list(g.how)}</ol>` : ''}
+      ${g.rules && g.rules.length ? `<h3>House rules</h3><ul class="steps-list">${list(g.rules)}</ul>` : ''}
+      ${g.tips ? `<h3>Host tips</h3><p>${esc(g.tips)}</p>` : ''}
+      ${g.qa ? `<h3>Questions</h3><ol class="steps-list">${g.qa.map(([q, a]) => `<li>${esc(q)}${a ? `<br><span class="hint">Answer: ${esc(a)}</span>` : ''}</li>`).join('')}</ol>` : ''}
+      ${g.story ? '<button class="btn block primary" id="gStory">📖 Read the story</button>' : ''}
+      <div class="btn-row">${P ? `<button class="btn ${inParty ? '' : 'primary'}" id="gToggle">${inParty ? 'Remove from party' : 'Add to party'}</button>` : ''}<button class="btn" id="gShare">Send to my phone</button></div>
+      ${g.mine ? '<div class="btn-row"><button class="btn small" id="gEdit">Edit</button><button class="btn small danger" id="gDel">Delete</button></div>' : ''}`, P ? () => render() : null);
+    if (back) $('#gBack').onclick = back;
+    if (g.story) $('#gStory').onclick = () => {
+      openSheet(`<button class="linkish" id="gsBack">‹ Rules</button><h2>${esc(g.name)}</h2><p class="hint">Pass LEFT or RIGHT each time you read it.</p>
+        <div class="story">${g.story.map((p) => `<p>${lrMark(p)}</p>`).join('')}</div>`, P ? () => render() : null);
+      $('#gsBack').onclick = () => openGame(id, P, back);
+    };
+    if (P) $('#gToggle').onclick = () => {
+      partyGames(P);
+      P.games = inParty ? P.games.filter((x) => x !== id) : P.games.concat(id);
+      save(); toast(inParty ? 'Removed from the party' : 'Added to the party'); openGame(id, P, back);
+    };
+    $('#gShare').onclick = () => shareText(g.name, gameText(g));
+    if (g.mine) {
+      $('#gEdit').onclick = () => editGame(g, P, back);
+      $('#gDel').onclick = () => {
+        if (!confirm(`Delete ${g.name}?`)) return;
+        state.myGames = state.myGames.filter((x) => x !== g);
+        partyList().forEach((x) => { if (Array.isArray(x.games)) x.games = x.games.filter((y) => y !== g.id); });
+        save(); if (back) back(); else { closeSheet(); render(); }
+      };
+    }
+  }
+  function gameText(g) {
+    const out = [g.name.toUpperCase()];
+    if (g.kicker) out.push(g.kicker);
+    if (g.players || g.time) out.push([g.players && `${g.players} players`, g.time].filter(Boolean).join(', '));
+    if (g.needs && g.needs.length) out.push('', 'YOU NEED', ...g.needs.map((x) => `☐ ${x}`));
+    if (g.how && g.how.length) out.push('', 'HOW TO PLAY', ...g.how.map((x, i) => `${i + 1}. ${x}`));
+    if (g.rules && g.rules.length) out.push('', 'HOUSE RULES', ...g.rules.map((x) => `• ${x}`));
+    if (g.tips) out.push('', `Host tips. ${g.tips}`);
+    if (g.qa) out.push('', 'QUESTIONS', ...g.qa.map(([q, a], i) => `${i + 1}. ${q}${a ? `\n   Answer: ${a}` : ''}`));
+    if (g.story) out.push('', 'THE STORY', ...g.story.map((p) => `${p}\n`));
+    return out.join('\n');
+  }
+  function editGame(g, P, back) {
+    const cats = window.AL_GAME_CATS || [];
+    const cur = g || { cats: [] };
+    openSheet(`<h2>${g ? 'Edit game' : 'Add my own game'}</h2>
+      <p class="hint">Saved on this phone and in your backup file. Only you see it.</p>
+      <label class="field">Game name<input id="geName" value="${esc(cur.name || '')}" placeholder="Reindeer Ring Toss"></label>
+      <label class="field">One line about it (optional)<input id="geKick" value="${esc(cur.kicker || '')}"></label>
+      <div class="row"><label class="field grow">Players<input id="gePl" value="${esc(cur.players || '')}" placeholder="6 to 12"></label><label class="field grow">Time<input id="geTime" value="${esc(cur.time || '')}" placeholder="15 min"></label></div>
+      <p class="hint">Kind of game</p>
+      <div class="chips" style="flex-wrap:wrap">${cats.map(([k, n]) => `<label class="chip"><input type="checkbox" data-gecat="${k}" ${(cur.cats || []).includes(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>
+      <label class="field">You need, one per line<textarea id="geNeeds" rows="3">${esc((cur.needs || []).join('\n'))}</textarea></label>
+      <label class="field">How to play, one step per line<textarea id="geHow" rows="5">${esc((cur.how || []).join('\n'))}</textarea></label>
+      <label class="field">House rules, one per line (optional)<textarea id="geRules" rows="2">${esc((cur.rules || []).join('\n'))}</textarea></label>
+      <label class="field">Host notes and prizes (optional)<textarea id="geTips" rows="3">${esc(cur.tips || '')}</textarea></label>
+      <div class="btn-row"><button class="btn primary" id="geSave">Save game</button><button class="btn" id="geCancel">Cancel</button></div>`, P ? () => render() : null);
+    const lines = (sel) => $(sel).value.split('\n').map((x) => x.trim()).filter(Boolean);
+    $('#geCancel').onclick = () => (g ? openGame(g.id, P, back) : back ? back() : closeSheet());
+    $('#geSave').onclick = () => {
+      const name = $('#geName').value.trim();
+      if (!name) { toast('Give the game a name'); return; }
+      const d = { name, kicker: $('#geKick').value.trim(), players: $('#gePl').value.trim(), time: $('#geTime').value.trim(),
+        cats: [...document.querySelectorAll('[data-gecat]:checked')].map((x) => x.dataset.gecat),
+        needs: lines('#geNeeds'), how: lines('#geHow'), rules: lines('#geRules'), tips: $('#geTips').value.trim() };
+      if (!Array.isArray(state.myGames)) state.myGames = [];
+      let id;
+      if (g) { Object.assign(g, d); id = g.id; } else { id = `my-${uid()}`; state.myGames.push(Object.assign({ id, mine: true }, d)); }
+      if (P && !g) { partyGames(P); P.games.push(id); }
+      save(); toast('Game saved'); openGame(id, P, back);
+    };
+  }
+  function shareGamePlan(P) {
+    const gs = partyGames(P);
+    if (!gs.length) { toast('Pick some games first'); return; }
+    const needs = [...new Set(gs.flatMap((g) => g.needs || []))];
+    shareText(`${P.title} games`, `${P.title} games${P.date ? `, ${fmtDate(P.date)}` : ''}\nHost only\n\nGET READY\n${needs.map((x) => `☐ ${x}`).join('\n')}\n\n${gs.map(gameText).join('\n\n────────\n\n')}`);
+  }
+
   // ── Where to buy ─────────────────────────────────────────────────────
   // No store shares live stock without a paid account, so these are search
   // links aimed at the person's zip code. They work anywhere in the US.
@@ -1965,7 +2096,7 @@
   }
 
   // ── Settings tab ─────────────────────────────────────────────────────────
-  const APP_VERSION = '61';
+  const APP_VERSION = '62';
   // Home screen apps have no reload button, so this pulls the newest files and reloads.
   async function refreshApp() {
     toast('Checking for updates…');
@@ -2214,6 +2345,7 @@
     ['🍸', 'Find a drink', 'The <b>Make</b> tab lists what you can mix right now. Below that, <b>One bottle away</b> shows what a single purchase would unlock. Tap any drink for the full recipe. While you mix, tap <b>Larger text</b> or <b>Keep screen on</b>. Mocktails are under <b>Zero Proof</b>.'],
     ['⭐', 'Make it yours', 'In any recipe, tap the <b>star</b> to save it to <b>★ Favorites</b> on the Make tab. Write notes, like who loved it, and search them later. Tap <b>Add photo</b> to snap a picture of your drink. Saw a drink online? On the <b>Make</b> tab, tap <b>Add your own recipe</b> and pick a screenshot. The app reads it and fills in the recipe for you to check. <b>Share recipe</b> sends a link that adds the drink to a friend’s app. Hosting a crowd? Pick <b>2, 4, 6, 8 or 12</b> above the ingredients and every amount scales for a batch.'],
     ['🎄', 'Party invite', 'On the <b>Menu</b> tab, tap <b>Party</b>. Fill in the date, places, RSVP number and food, then tap <b>Choose party drinks</b>. Make-ahead batches you bottle and chill come first. <b>Guest link</b> sends one link with the invite, an RSVP button, map buttons and the menu. <b>Print</b> makes a one-page copy. <b>Send my prep list</b> gives you food amounts and batch recipes for your guest count. <b>Everything to have on hand</b> lists the bottles, mixers, garnishes, tools and glasses. Every party stays on the Party list. Tap <b>Open</b> to see one again, or <b>Use again</b> to copy it for a new date.'],
+    ['🎲', 'Party games', 'Inside a party, tap <b>Choose party games</b>. Pick from holiday games, gift and prize games, icebreakers, team games and bar games, or tap <b>Add my own game</b>. Tap a game for the supplies and rules. <b>Send my game plan</b> gives you one list with everything to gather. Games are for the host only and never show on the guest link, invite or printed menu.'],
     ['🍽️', 'Dinner pairing', 'On the <b>Menu</b> tab, tap <b>Dinner</b>. Add each course, type the dish, and the app suggests a wine, a cocktail, a neat pour when it fits, and a zero-proof option. Bottles you own are marked. Share the dinner menu with guests or print it.'],
     ['🍷', 'Wine', 'In <b>My Bar</b>, tap the <b>Wine</b> category to see your wine rack. Scan or add bottles, use + and − as you buy and open them, and rate them with stars. Keep a <b>Wines to try</b> list, and open the <b>pairing guide</b> when you plan a meal.'],
     ['📜', 'Host guests', 'Open a drink and tap <b>Add to tonight’s menu</b>, or use <b>Choose drinks</b> on the <b>Menu</b> tab. You can edit the short line guests read. Tap <b>Guest link &amp; QR</b> and guests scan the code with their phone camera, with no app or account. Or tap <b>Print menu</b>. Making drinks somewhere else? Tap <b>Packing list</b> for the bottles, garnishes, tools and glasses to bring. When a guest picks a drink, tap that drink on your Menu tab to see how to make it.'],
