@@ -320,3 +320,8 @@ img, svg { -webkit-user-drag: none; user-drag: none; }
 .pmenu.mcm .drink b i { color: var(--mt); }
 .pmenu.mcm .pstop .prides { display: block; margin-top: 3px; font-family: var(--sans); font-size: 9pt; color: var(--ms); }
 .pmenu.mcm .pstop .prides a { color: var(--mt); font-weight: 600; text-decoration: underline; }
+/* Party games */
+.game-row { text-decoration: none; color: var(--text); display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; padding: 0; }
+.story p { font-family: var(--serif); font-size: 1.35rem; line-height: 1.5; margin: 0 0 16px; }
+.story .lr { color: #e8b04a; letter-spacing: .04em; }
+.game-row b { color: var(--gold); font-weight: 600; }
