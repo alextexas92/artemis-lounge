@@ -1727,7 +1727,7 @@
       <label class="field">Place name${inp(`stops.${k}.place`, s.place, 'Our place')}</label>
       <label class="field">Street address, so guests get a map button${inp(`stops.${k}.addr`, s.addr, '123 Main St, City, TX')}</label></div>`;
     const foodRow = (f) => `<div class="course" data-food="${esc(f.id)}">
-      <div class="row"><input class="grow" data-f="name" value="${esc(f.name)}" placeholder="Dish name"><button class="btn small danger" data-fdel="1" aria-label="Remove ${esc(f.name)}">✕</button></div>
+      <div class="row"><input class="grow dish-name" data-f="name" value="${esc(f.name)}" placeholder="Dish name"><button class="btn small danger" data-fdel="1" aria-label="Remove ${esc(f.name)}">✕</button></div>
       <label class="field">What guests read<textarea data-f="desc" rows="2">${esc(f.desc)}</textarea></label>
       <label class="field">How much to make. Only you see this.<input data-f="qty" value="${esc(f.qty)}" placeholder="20 pieces"></label></div>`;
     const savory = P.food.filter((f) => !f.sweet), sweet = P.food.filter((f) => f.sweet);
@@ -2176,7 +2176,7 @@
   }
 
   // ── Settings tab ─────────────────────────────────────────────────────────
-  const APP_VERSION = '63';
+  const APP_VERSION = '64';
   // Home screen apps have no reload button, so this pulls the newest files and reloads.
   async function refreshApp() {
     toast('Checking for updates…');
