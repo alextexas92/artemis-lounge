@@ -1775,7 +1775,7 @@
       <p class="hint">Games stay off the guest link, the invite and the printed menu, so prizes stay a surprise.</p>
       ${partyGames(P).map((g) => `<button class="card" data-pgame="${esc(g.id)}" style="margin:8px 0"><div class="title">${g.artie ? '🐾 ' : ''}${esc(g.name)}</div><div class="sub">${esc([g.players && `${g.players} players`, g.time].filter(Boolean).join(' · '))}</div></button>`).join('')}
       <button class="btn block" id="pGames">🎲 Choose party games (${partyGames(P).length})</button>
-      ${partyGames(P).length ? '<button class="btn block" id="pGamePlan">📝 Send my game plan</button>' : ''}
+      ${partyGames(P).length ? '<div class="btn-row"><button class="btn" id="pHostSheet">🖨️ Print host sheet</button><button class="btn" id="pGamePlan">📝 Send game plan</button></div>' : ''}
       <button class="btn small danger" id="pClear" style="margin-top:12px">Delete this party</button>`;
     v.querySelectorAll('[data-mview]').forEach((b) => b.addEventListener('click', () => { ui.menuView = b.dataset.mview; render(); }));
     // Save as she types so Share or Print right after has the newest words
@@ -1805,6 +1805,7 @@
     $('#pGames', v).onclick = () => openGames(P);
     v.querySelectorAll('[data-pgame]').forEach((b) => b.addEventListener('click', () => openGame(b.dataset.pgame, P)));
     const gp = $('#pGamePlan', v); if (gp) gp.onclick = () => shareGamePlan(P);
+    const hs = $('#pHostSheet', v); if (hs) hs.onclick = () => printHostSheet(P);
     $('#pPack', v).onclick = () => {
       const P = curParty();
       P.pack = P.pack || { n: P.guests || 10, done: [] };
@@ -2007,6 +2008,85 @@
       save(); toast('Game saved'); openGame(id, P, back);
     };
   }
+  // Printed host sheet: every picked game with supplies, rules and the story.
+  // Drawn as real text so it runs onto as many pages as it needs and stays sharp.
+  async function hostSheetPdf(P) {
+    await loadScript('vendor/jspdf.umd.min.js');
+    const gs = partyGames(P);
+    const pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter' });
+    const PW = 612, PH = 792, M = 54, W = PW - 2 * M;
+    const RED = [181, 48, 43], TEAL = [31, 111, 107], INK = [34, 34, 34], GREY = [110, 110, 110];
+    // Standard PDF fonts have no emoji or box characters
+    const clean = (t) => String(t || '').replace(/[\u{1F300}-\u{1FAFF}☀-➿️]/gu, '').replace(/[☐☑]/g, '').trim();
+    let y = M, page = 1;
+    const foot = () => { pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(...GREY); pdf.text(`${clean(P.title)} · Host only · Page ${page}`, PW / 2, PH - 28, { align: 'center' }); };
+    const newPage = () => { foot(); pdf.addPage(); page++; y = M; };
+    const need = (h) => { if (y + h > PH - M) newPage(); };
+    const para = (t, { size = 10.5, style = 'normal', color = INK, x = M, w = W, gap = 4, lh = 1.35 } = {}) => {
+      pdf.setFont('helvetica', style); pdf.setFontSize(size); pdf.setTextColor(...color);
+      pdf.splitTextToSize(clean(t), w).forEach((ln) => { need(size * lh); pdf.text(ln, x, y + size); y += size * lh; });
+      y += gap;
+    };
+    const head = (t) => { need(40); y += 6; pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...TEAL); pdf.setCharSpace(1.2); pdf.text(clean(t).toUpperCase(), M, y + 9); pdf.setCharSpace(0); y += 16; };
+    const box = (t) => { need(16); pdf.setDrawColor(...INK); pdf.setLineWidth(0.8); pdf.rect(M + 2, y + 2, 9, 9); para(t, { x: M + 20, w: W - 20, gap: 3 }); };
+    const num = (t, i) => { pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10.5); pdf.setTextColor(...RED); need(14); pdf.text(`${i}.`, M + 2, y + 10.5); para(t, { x: M + 20, w: W - 20, gap: 3 }); };
+    // Read-aloud story in large type with LEFT and RIGHT in bold red
+    const story = (paras) => {
+      const size = 13, lh = size * 1.42;
+      paras.forEach((p) => {
+        let x = M; need(lh);
+        clean(p).split(/\s+/).forEach((word) => {
+          const hot = /\b(LEFT|RIGHT)\b/.test(word);
+          pdf.setFont('helvetica', hot ? 'bold' : 'normal'); pdf.setFontSize(size); pdf.setTextColor(...(hot ? RED : INK));
+          const ww = pdf.getTextWidth(word), sp = pdf.getTextWidth(' ');
+          if (x > M && x + ww > M + W) { y += lh; x = M; need(lh); }
+          pdf.text(word, x, y + size); x += ww + sp;
+        });
+        y += lh + 5;
+      });
+    };
+    // Title block
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(...RED); pdf.setCharSpace(2);
+    pdf.text('HOST ONLY  ·  NOT FOR GUESTS', PW / 2, y + 9, { align: 'center' }); pdf.setCharSpace(0); y += 22;
+    pdf.setFontSize(24); pdf.setTextColor(...INK); pdf.text(`${clean(P.title)} Games`, PW / 2, y + 22, { align: 'center' }); y += 32;
+    const sub = [fmtDate(P.date), P.guests ? `${P.guests} guests` : '', `${gs.length} game${gs.length === 1 ? '' : 's'}`].filter(Boolean).join('  ·  ');
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(11); pdf.setTextColor(...GREY); pdf.text(sub, PW / 2, y + 11, { align: 'center' }); y += 22;
+    pdf.setDrawColor(...RED); pdf.setLineWidth(1.5); pdf.line(M + W / 3, y, M + 2 * W / 3, y); y += 14;
+    head('Get ready');
+    [...new Set(gs.flatMap((g) => g.needs || []))].filter((x) => !/^this (story|list)/i.test(x)).forEach(box);
+    head('Order of play');
+    gs.forEach((g, i) => num(`${clean(g.name)}${g.time ? `  (${g.time})` : ''}`, i + 1));
+    gs.forEach((g) => {
+      need(160); if (y > M) { y += 10; pdf.setDrawColor(...TEAL); pdf.setLineWidth(0.6); pdf.line(M, y, M + W, y); y += 16; }
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(18); pdf.setTextColor(...RED); pdf.text(clean(g.name), M, y + 18); y += 26;
+      const meta = [g.kicker, g.players && `${g.players} players`, g.time].filter(Boolean).join('  ·  ');
+      if (meta) para(meta, { size: 10, style: 'italic', color: GREY, gap: 6 });
+      if (g.needs && g.needs.length) { head('You need'); g.needs.forEach(box); }
+      if (g.how && g.how.length) { need(40 + Math.min(g.how.length, 4) * 16); head('How to play'); g.how.forEach((t, i) => num(t, i + 1)); }
+      if (g.rules && g.rules.length) { need(40 + g.rules.length * 16); head('House rules'); g.rules.forEach((t) => para(`•  ${t}`, { x: M + 4, w: W - 4, gap: 3 })); }
+      if (g.tips) { need(56); head('Host tips'); para(g.tips); }
+      if (g.qa) { head('Questions'); g.qa.forEach(([q, a], i) => { need(a ? 34 : 16); num(q, i + 1); if (a) para(`Answer: ${a}`, { x: M + 20, w: W - 20, size: 9.5, style: 'italic', color: TEAL, gap: 5 }); }); }
+      if (g.story) { newPage(); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(18); pdf.setTextColor(...RED); pdf.text(`${clean(g.name)}: read aloud`, M, y + 18); y += 28; para('Pass one person LEFT or RIGHT every time you read the word.', { size: 10, style: 'italic', color: GREY, gap: 12 }); story(g.story); }
+    });
+    foot();
+    const name = `${clean(P.title).replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-') || 'Party'}-host-games`;
+    return new File([pdf.output('blob')], `${name}.pdf`, { type: 'application/pdf' });
+  }
+  async function printHostSheet(P) {
+    if (!partyGames(P).length) { toast('Pick some games first'); return; }
+    openSheet(`<h2>Host game sheet</h2><p class="hint" id="hsMsg">Making the PDF…</p>
+      <div class="btn-row"><button class="btn primary" id="hsGo" disabled>🖨️ Print or share</button><a class="btn" id="hsOpen" hidden>Open PDF</a></div>`, () => render());
+    let file; try { file = await hostSheetPdf(P); } catch (e) { file = null; }
+    const msg = $('#hsMsg'), btn = $('#hsGo'), open = $('#hsOpen');
+    if (!msg) return;
+    if (!file) { msg.textContent = 'The PDF could not be made. Use Send my game plan instead.'; return; }
+    const url = URL.createObjectURL(file); open.href = url; open.download = file.name;
+    btn.disabled = false;
+    const canShare = navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer: coarse)').matches;
+    msg.textContent = 'Your games with supplies, rules and the read-aloud story. Only for you and your co-host.';
+    if (canShare) { btn.onclick = () => navigator.share({ files: [file], title: file.name }).catch(() => {}); open.hidden = false; }
+    else { btn.textContent = '🖨️ Open to print'; btn.onclick = () => { if (!window.open(url, '_blank')) location.href = url; }; }
+  }
   function shareGamePlan(P) {
     const gs = partyGames(P);
     if (!gs.length) { toast('Pick some games first'); return; }
@@ -2096,7 +2176,7 @@
   }
 
   // ── Settings tab ─────────────────────────────────────────────────────────
-  const APP_VERSION = '62';
+  const APP_VERSION = '63';
   // Home screen apps have no reload button, so this pulls the newest files and reloads.
   async function refreshApp() {
     toast('Checking for updates…');
@@ -2345,7 +2425,7 @@
     ['🍸', 'Find a drink', 'The <b>Make</b> tab lists what you can mix right now. Below that, <b>One bottle away</b> shows what a single purchase would unlock. Tap any drink for the full recipe. While you mix, tap <b>Larger text</b> or <b>Keep screen on</b>. Mocktails are under <b>Zero Proof</b>.'],
     ['⭐', 'Make it yours', 'In any recipe, tap the <b>star</b> to save it to <b>★ Favorites</b> on the Make tab. Write notes, like who loved it, and search them later. Tap <b>Add photo</b> to snap a picture of your drink. Saw a drink online? On the <b>Make</b> tab, tap <b>Add your own recipe</b> and pick a screenshot. The app reads it and fills in the recipe for you to check. <b>Share recipe</b> sends a link that adds the drink to a friend’s app. Hosting a crowd? Pick <b>2, 4, 6, 8 or 12</b> above the ingredients and every amount scales for a batch.'],
     ['🎄', 'Party invite', 'On the <b>Menu</b> tab, tap <b>Party</b>. Fill in the date, places, RSVP number and food, then tap <b>Choose party drinks</b>. Make-ahead batches you bottle and chill come first. <b>Guest link</b> sends one link with the invite, an RSVP button, map buttons and the menu. <b>Print</b> makes a one-page copy. <b>Send my prep list</b> gives you food amounts and batch recipes for your guest count. <b>Everything to have on hand</b> lists the bottles, mixers, garnishes, tools and glasses. Every party stays on the Party list. Tap <b>Open</b> to see one again, or <b>Use again</b> to copy it for a new date.'],
-    ['🎲', 'Party games', 'Inside a party, tap <b>Choose party games</b>. Pick from holiday games, gift and prize games, icebreakers, team games and bar games, or tap <b>Add my own game</b>. Tap a game for the supplies and rules. <b>Send my game plan</b> gives you one list with everything to gather. Games are for the host only and never show on the guest link, invite or printed menu.'],
+    ['🎲', 'Party games', 'Inside a party, tap <b>Choose party games</b>. Pick from holiday games, gift and prize games, icebreakers, team games and bar games, or tap <b>Add my own game</b>. Tap a game for the supplies and rules. <b>Print host sheet</b> makes a PDF with supplies, rules and the read-aloud story. <b>Send game plan</b> texts you the same as plain text. Games are for the host only and never show on the guest link, invite or printed menu.'],
     ['🍽️', 'Dinner pairing', 'On the <b>Menu</b> tab, tap <b>Dinner</b>. Add each course, type the dish, and the app suggests a wine, a cocktail, a neat pour when it fits, and a zero-proof option. Bottles you own are marked. Share the dinner menu with guests or print it.'],
     ['🍷', 'Wine', 'In <b>My Bar</b>, tap the <b>Wine</b> category to see your wine rack. Scan or add bottles, use + and − as you buy and open them, and rate them with stars. Keep a <b>Wines to try</b> list, and open the <b>pairing guide</b> when you plan a meal.'],
     ['📜', 'Host guests', 'Open a drink and tap <b>Add to tonight’s menu</b>, or use <b>Choose drinks</b> on the <b>Menu</b> tab. You can edit the short line guests read. Tap <b>Guest link &amp; QR</b> and guests scan the code with their phone camera, with no app or account. Or tap <b>Print menu</b>. Making drinks somewhere else? Tap <b>Packing list</b> for the bottles, garnishes, tools and glasses to bring. When a guest picks a drink, tap that drink on your Menu tab to see how to make it.'],

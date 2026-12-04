@@ -25,7 +25,7 @@ window.AL_GAMES = [
       'Every time you say LEFT, each ticket passes one person to the left.',
       'Every time you say RIGHT, each ticket passes one person to the right.',
       'When the story ends, whoever holds a ticket keeps it.'],
-    tips: 'Read slowly and lean on every LEFT and RIGHT. This story was written for the Dec 5 party drinks. Tap Read the story for big print.',
+    tips: 'Read slowly and lean on every LEFT and RIGHT. This story was written for the Dec 5 party drinks.',
     story: [
       'On the evening of the Holiday Cocktail Party, Morgan and Kelly had everything set up just RIGHT.',
       'Artie sat by the door in his Christmas bow tie. He watched Kelly carry the Mulled Wine to the kitchen and leave it on the stove. Artie tilted his head to the RIGHT. Then he tilted it to the LEFT. Something smelled like cinnamon, and he wanted a taste.',
