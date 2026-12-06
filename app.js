@@ -1132,6 +1132,8 @@
         <li>When a guest picks, tap that drink below to see your recipe.</li>
       </ol>
       <label class="field">Menu title<input id="mTitle" value="${esc(state.menu.title)}"></label>
+      <label class="field">Phone number that gets drink orders (optional)<input id="mBarPhone" type="tel" value="${esc(state.menu.barPhone || '')}" placeholder="210 555 0123"></label>
+      <p class="hint">Guests who tap a drink and then Text my pick send it here. Leave it blank and they pick who to send it to.</p>
       <button class="btn block" id="pick">Choose drinks (${items.length})</button>
       ${items.length || soft.length ? `<p class="hint">Drinks are listed in the order they’re served.</p><div>${withHeadings(items, (r) => {
         const c = check(r, have);
@@ -1144,6 +1146,7 @@
       ${items.some((r) => photoURL[r.id]) ? `<label class="check"><input type="checkbox" id="printPhotos" ${state.menu.printPhotos ? 'checked' : ''}><span class="grow">Show drink photos on the printed menu</span></label>` : ''}
       <button class="btn small danger" id="clearMenu">Clear menu</button>` : `<div class="empty">No drinks on the menu yet.</div>${softBox()}`}`;
     $('#mTitle', v).addEventListener('change', (e) => { state.menu.title = e.target.value.trim() || 'Artemis Lounge'; save(); });
+    $('#mBarPhone', v).addEventListener('input', (e) => { state.menu.barPhone = e.target.value.trim(); save(); });
     $('#pick', v).onclick = pickDrinks;
     v.querySelectorAll('[data-mview]').forEach((b) => b.addEventListener('click', () => { ui.menuView = b.dataset.mview; render(); }));
     v.querySelectorAll('[data-recipe]').forEach((b) => b.addEventListener('click', () => openRecipe(b.dataset.recipe)));
@@ -1288,6 +1291,8 @@
   async function menuLink() {
     const data = { t: state.menu.title, s: SERVE, d: menuRecipes().map((r) => [r.name, guestLine(r), r.zeroProof ? 1 : 0, serveStep(r)]) };
     if (softList().length) data.n = softList();
+    const bp = (state.menu.barPhone || '').replace(/[^\d+]/g, '');
+    if (bp) data.bp = bp;
     const json = JSON.stringify(data);
     let bytes = new TextEncoder().encode(json), prefix = 'j';
     if ('CompressionStream' in window) {
@@ -1677,11 +1682,7 @@
   function partyList() {
     if (!Array.isArray(state.parties)) state.parties = [];
     if (state.party) {
-      const pr = (window.AL_PARTY_PRESETS || []).find((x) => x.party.title === state.party.title && x.party.date === state.party.date);
-      if (pr && !state.party.preset) state.party.preset = pr.id;
       state.party.id = state.party.id || uid(); state.parties.push(state.party); ui.partyId = state.party.id; delete state.party; save(); }
-    // The Dec 5 travel note changed to Rideshare. Update parties still holding the old words.
-    state.parties.forEach((x) => { if (x.travel === 'Drive or take an Uber between the Riverwalk and Thirsty Horse.') { x.travel = 'Rideshare between the Riverwalk and Thirsty Horse.'; save(); } (x.stops || []).forEach((s) => { if (s.place === 'Riverwalk apartment') { s.place = 'Riverwalk'; save(); } }); (x.food || []).forEach((f) => { if (f.name === 'Christmas Antipasto Skewers') { f.name = 'Christmas Antipasto Wreath'; f.desc = 'Cherry tomatoes, mozzarella, salami, olives and fresh basil, set in a rosemary wreath with balsamic glaze'; save(); } }); if (x.give && x.give.url === 'https://www.walmart.com/registry/RR/160dd9a7-4a7e-423e-9354-420356a1cbad') { x.give.url = 'https://www.walmart.com/registry/RR/0d1475f5-918a-4789-8267-737378b35d24'; save(); } if (x.give && x.give.note === 'Pick a gift from our Angel Tree child list. You shop online, and Walmart gets the gifts to the Salvation Army.') { x.give.note = 'Pick a gift from the Angel Tree registry. You shop online, and Walmart gets the gifts to the Salvation Army here in San Antonio.'; if (x.give.btn === 'Shop the Angel Tree list') x.give.btn = 'Shop the Angel Tree registry'; save(); } });
     return state.parties;
   }
   const curParty = () => partyList().find((x) => x.id === ui.partyId);
@@ -1751,6 +1752,9 @@
       <label class="field">Phone number that gets the RSVP texts<input data-p="rsvpPhone" type="tel" value="${esc(P.rsvpPhone)}" placeholder="210 555 0123"></label>
       <p class="hint">Leave it blank and guests pick who to send it to.</p>
       <label class="field">RSVP by (optional)${inp('rsvpBy', P.rsvpBy, 'November 28')}</label>
+      <h3>Drink orders</h3>
+      <label class="field">Phone number that gets drink orders<input data-p="barPhone" type="tel" value="${esc(P.barPhone || '')}" placeholder="210 555 0123"></label>
+      <p class="hint">When a guest taps a drink and then Text my pick, the text goes to this number. Leave it blank and guests pick who to send it to.</p>
       <h3>Giving back</h3>
       <label class="field">Heading${inp('give.title', P.give.title, 'In the spirit of giving')}</label>
       <label class="field">What guests read<textarea data-p="give.note" rows="3">${esc(P.give.note)}</textarea></label>
@@ -1877,7 +1881,7 @@
     area.innerHTML = `<div class="pmenu mcm"><div class="pframe">${MCM_TREE}<div class="pkick">You’re invited</div><h1>${esc(d.t)}</h1>
       ${d.h ? `<div class="phost">Hosted by ${esc(d.h)}</div>` : ''}${MCM_RULE}
       ${d.dt ? `<div class="pdate">${esc(fmtDate(d.dt))}</div>` : ''}
-      <div class="pstops">${d.st.map(([t, what, place, addr]) => `<div class="pstop">${t ? `<div class="ptime">${esc(fmtTime(t))}</div>` : ''}${what ? `<b>${esc(what)}</b>` : ''}${place ? `<span>${esc(place)}</span>` : ''}${addr ? `<a class="paddr" href="https://www.google.com/maps/search/?api=1&amp;query=${esc(encodeURIComponent(addr))}">${esc(addr)}</a><span class="prides">Rideshare: <a href="https://m.uber.com/ul/?action=setPickup&amp;pickup=my_location&amp;dropoff[formatted_address]=${esc(encodeURIComponent(addr))}">Uber</a> · <a href="https://lyft.com/ride?id=lyft">Lyft</a> · <a href="https://waymo.com/">Waymo</a></span>` : ''}</div>`).join('')}</div>
+      <div class="pstops">${d.st.map(([t, what, place, addr]) => `<div class="pstop">${t ? `<div class="ptime">${esc(fmtTime(t))}</div>` : ''}${what ? `<b>${esc(what)}</b>` : ''}${place ? `<span>${esc(place)}</span>` : ''}${addr ? `<a class="paddr" href="https://www.google.com/maps/search/?api=1&amp;query=${esc(encodeURIComponent(addr))}">${esc(addr)}</a><span class="prides">Rideshare: <a href="https://m.uber.com/ul/?action=setPickup&amp;pickup=my_location&amp;dropoff[formatted_address]=${esc(encodeURIComponent(addr))}">Uber</a> · <a href="https://lyft.com/ride?id=lyft">Lyft</a>${window.AL_waymoHere && window.AL_waymoHere(addr) ? ' · <a href="https://waymo.com/">Waymo</a>' : ''}</span>` : ''}</div>`).join('')}</div>
       ${d.go ? `<div class="pnote">${esc(d.go)}</div>` : ''}
       ${d.gv ? `<div class="pgive"><div class="pgtext"><b>${esc(d.gv[0])}</b><span>${esc(d.gv[1])}</span><a class="plink" href="${esc(d.gv[2])}">${esc(d.gv[3])}</a><span class="pgurl">${esc(d.gv[2].replace(/^https?:\/\/(www\.)?/, ''))}</span></div></div>` : ''}
       <div class="prsvp"><b>RSVP${d.rb ? ` by ${esc(d.rb)}` : ''}</b><a class="plink" href="${esc(url)}">Open the invite to RSVP</a>${d.rs ? `<span>or text <a href="sms:${esc(d.rs)}">${esc(fmtPhone(d.rs))}</a></span>` : ''}</div>
@@ -2176,7 +2180,7 @@
   }
 
   // ── Settings tab ─────────────────────────────────────────────────────────
-  const APP_VERSION = '64';
+  const APP_VERSION = '65';
   // Home screen apps have no reload button, so this pulls the newest files and reloads.
   async function refreshApp() {
     toast('Checking for updates…');
