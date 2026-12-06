@@ -128,6 +128,7 @@
   <p class="stack"><button class="btn" data-rsvp="yes">Count me in</button><button class="btn ghost" data-rsvp="no">Sorry, I can’t make it</button><button class="btn ghost" id="rsvpBack">Back</button></p></div></div>
 <div class="pick" id="pick" hidden><div><span class="hint">Your pick</span><b id="pickName"></b><p class="hint">Show this to your host.</p>
   <button class="btn" id="tell">Text my pick</button><button class="btn ghost" id="back">Back to menu</button></div></div>
+<script src="rides.js"></script>
 <script>
 (async function () {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -147,8 +148,16 @@
   const fmtPhone = (p) => { const x = String(p).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return x.length === 10 ? `${x.slice(0, 3)}-${x.slice(3, 6)}-${x.slice(6)}` : p; };
   const mapUrl = (a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a);
   // Uber takes the address. Lyft and Waymo open their app or site, and guests paste the copied address.
+  // Waymo shows only in cities where it runs (rides.js).
   const LYFT = 'https://lyft.com/ride?id=lyft', WAYMO = 'https://waymo.com/';
   const uberUrl = (a) => 'https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=' + encodeURIComponent(a);
+  // Links to the old built-in Dec 5 party land here
+  function ended() {
+    document.title = 'Thanks for coming';
+    document.body.classList.add('mcm');
+    document.querySelector('meta[name=theme-color]').content = '#f6eedb';
+    m.innerHTML = `${MCM_TREE}<h1>This party has passed</h1>${MCM_RULE}<p class="note">Thanks for coming! We hope you had a wonderful time.</p>${MCM_RULE}<div class="cheers">Cheers</div>`;
+  }
   function party(data) {
     document.title = data.t + ' · Invite';
     document.body.classList.add('mcm');
@@ -162,7 +171,7 @@
     const d = data.d || [];
     m.innerHTML = `${FAN}<p class="kick">You’re invited</p><h1>${esc(data.t)}</h1>${data.h ? `<p class="host">Hosted by ${esc(data.h)}</p>` : ''}${RULE}
       ${data.dt ? `<p class="date">${esc(fmtDate(data.dt))}</p>` : ''}
-      ${stops.map(([t, what, place, addr], i) => `${i ? DOT : ''}<div class="stop">${t ? `<div class="time">${esc(fmtTime(t))}</div>` : ''}${what ? `<b>${esc(what)}</b>` : ''}${place ? `<span>${esc(place)}</span>` : ''}${addr ? `<span>${esc(addr)}</span><div class="links"><a class="btn ghost" href="${esc(mapUrl(addr))}" target="_blank" rel="noopener">Google Maps</a><button class="btn ghost" data-copy="${esc(addr)}">Copy address</button></div><div class="rides"><span>Rideshare</span><a href="${esc(uberUrl(addr))}" target="_blank" rel="noopener">Uber</a><a href="${LYFT}" target="_blank" rel="noopener">Lyft</a><a href="${WAYMO}" target="_blank" rel="noopener">Waymo</a></div>` : ''}</div>`).join('')}
+      ${stops.map(([t, what, place, addr], i) => `${i ? DOT : ''}<div class="stop">${t ? `<div class="time">${esc(fmtTime(t))}</div>` : ''}${what ? `<b>${esc(what)}</b>` : ''}${place ? `<span>${esc(place)}</span>` : ''}${addr ? `<span>${esc(addr)}</span><div class="links"><a class="btn ghost" href="${esc(mapUrl(addr))}" target="_blank" rel="noopener">Google Maps</a><button class="btn ghost" data-copy="${esc(addr)}">Copy address</button></div><div class="rides"><span>Rideshare</span><a href="${esc(uberUrl(addr))}" target="_blank" rel="noopener">Uber</a><a href="${LYFT}" target="_blank" rel="noopener">Lyft</a>${window.AL_waymoHere && window.AL_waymoHere(addr) ? `<a href="${WAYMO}" target="_blank" rel="noopener">Waymo</a>` : ''}</div>` : ''}</div>`).join('')}
       ${data.go ? `<p class="note">${esc(data.go)}</p>` : ''}
       <div class="actions"><button class="btn" id="rsvpBtn">RSVP</button>${ymd(data.dt) && stops[0] && stops[0][0] ? '<button class="btn ghost" id="calBtn">Add to my calendar</button>' : ''}</div>
       ${data.rs ? `<p class="note">or text <a href="sms:${esc(data.rs)}">${esc(fmtPhone(data.rs))}</a></p>` : ''}
@@ -185,6 +194,7 @@
     document.getElementById('back').onclick = () => { pick.hidden = true; };
     document.getElementById('tell').onclick = async () => {
       const text = `I'd love ${/^[aeiou]/i.test(chosen) ? 'an' : 'a'} ${chosen}, please!`;
+      if (data.bp) { location.href = `sms:${data.bp}${iOS ? '&' : '?'}body=${encodeURIComponent(text)}`; return; }
       try { if (navigator.share) return await navigator.share({ text }); } catch (e) { return; }
       location.href = 'sms:?&body=' + encodeURIComponent(text);
     };
@@ -245,7 +255,8 @@
         const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
         await load('data.js'); await load('extras.js');
         const pr = data.p && (window.AL_PARTY_PRESETS || []).find((x) => x.id === data.p);
-        if (data.p && !pr) throw new Error('unknown party');
+        // Ready-made parties are gone. A link to one gets a thank-you instead of an error.
+        if (data.p && !pr) return ended();
         const full = Object.assign(pr ? window.AL_partyGuest(pr.party) : {}, data);
         full.d = (data.d || []).map((x) => { if (typeof x !== 'string') return x; const r = window.AL_RECIPES.find((y) => y.id === x); return r ? [r.name, r.guest || '', r.zeroProof ? 1 : 0] : null; }).filter(Boolean);
         return party(full);
@@ -278,6 +289,7 @@
     document.getElementById('back').onclick = () => { pick.hidden = true; };
     document.getElementById('tell').onclick = async () => {
       const text = `I'd love ${/^[aeiou]/i.test(chosen) ? 'an' : 'a'} ${chosen}, please!`;
+      if (data.bp) { location.href = `sms:${data.bp}${iOS ? '&' : '?'}body=${encodeURIComponent(text)}`; return; }
       try { if (navigator.share) return await navigator.share({ text }); } catch (e) { return; }
       location.href = 'sms:?&body=' + encodeURIComponent(text);
     };

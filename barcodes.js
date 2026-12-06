@@ -1,4 +1,4 @@
-// Products already identified on Areto's Mac app
+// Products already identified, so a scan names them right away
 window.AL_KNOWN_BARCODES = {
 "088004069230": {
 "name": "Midnight Bean Espresso Martini",

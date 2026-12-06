@@ -192,37 +192,8 @@ window.AL_COURSE_DEFAULT = { 'Welcome drink': 'aperitif', 'Appetizer': 'salty', 
         i('1', 'Orange slice', [], true), i('½', 'Cinnamon stick', []), i('2', 'Whole cloves', [])] }),
   );
 
-  // Ready-made parties she can start from on the Party screen
-  window.AL_PARTY_PRESETS = [{
-    id: 'holiday-2026',
-    page: 'holiday.html', // link preview card with its own picture
-    // Short link for the party exactly as sent. holiday/index.html holds the same data.
-    short: { path: 'holiday/', data: {"k":"party","p":"holiday-2026","d":["batch-mulled-wine","batch-poinsettia",["White Russian","Vodka, coffee liqueur and cream, built over ice.",0],["God Mother","Vodka and amaretto, built over ice.",0],"batch-zp-snow-spritz"]} },
-    label: 'Holiday Cocktail Party, Dec 5',
-    party: {
-      title: 'Holiday Cocktail Party', hosts: 'Morgan & Kelly', date: '2026-12-05', guests: 10,
-      stops: [
-        { time: '17:00', what: 'Cocktails and hors d’oeuvres with holiday treats', place: 'Riverwalk', addr: '111 W. Jones Ave, San Antonio, TX 78215' },
-        { time: '20:00', what: 'Holiday dancing', place: 'Thirsty Horse Dance Hall & Saloon', addr: '2335 NW Military Hwy, San Antonio, TX 78231' },
-      ],
-      travel: 'Rideshare between the Riverwalk and Thirsty Horse.',
-      give: { title: 'In the spirit of giving back', note: 'Pick a gift from the Angel Tree registry. You shop online, and Walmart gets the gifts to the Salvation Army here in San Antonio.', url: 'https://www.walmart.com/registry/RR/0d1475f5-918a-4789-8267-737378b35d24', btn: 'Shop the Angel Tree registry' },
-      rsvpPhone: '910-489-4521', rsvpBy: '',
-      foodHead: 'Savory Hors d’Oeuvres', sweetHead: 'Christmas Desserts', drinkHead: 'Christmas Cocktails',
-      food: [
-        { sweet: false, name: 'Mini Beef Wellingtons', desc: 'Tender beef, mushroom duxelles and golden puff pastry', qty: '20 pieces' },
-        { sweet: false, name: 'Bacon-Wrapped Dates', desc: 'Medjool dates stuffed with goat cheese and wrapped in crispy bacon', qty: '20 pieces' },
-        { sweet: false, name: 'Cranberry-Orange Cocktail Meatballs', desc: 'Tender meatballs in a glossy cranberry-orange rosemary glaze', qty: '25 pieces' },
-        { sweet: false, name: 'Christmas Cheese Board', desc: 'Brie, aged cheddar, manchego, salami, grapes, pomegranate, candied pecans, fig jam and crackers', qty: '1 medium board' },
-        { sweet: false, name: 'Christmas Antipasto Wreath', desc: 'Cherry tomatoes, mozzarella, salami, olives and fresh basil, set in a rosemary wreath with balsamic glaze', qty: '20 skewers' },
-        { sweet: false, name: 'Herbed Cheese-Stuffed Mini Peppers', desc: 'Sweet peppers filled with whipped herb cheese, Boursin, chives and lemon zest', qty: '20 halves' },
-        { sweet: true, name: 'White Chocolate-Dipped Shortbread', desc: '', qty: '20 cookies' },
-        { sweet: true, name: 'Mini Gingerbread Cheesecakes', desc: '', qty: '12 pieces' },
-        { sweet: true, name: 'Homemade Peppermint Bark', desc: '', qty: '20 to 24 pieces' },
-      ],
-      drinks: ['batch-mulled-wine'],
-    },
-  }];
+  // No ready-made parties ship with the app. Each host starts their own.
+  window.AL_PARTY_PRESETS = [];
 })();
 
 // What a guest sees of a party, without the drinks. Shared by the app and the
@@ -231,8 +202,10 @@ window.AL_partyGuest = function (P) {
   const d = { k: 'party', t: P.title, h: P.hosts, dt: P.date,
     st: (P.stops || []).filter((s) => s.time || s.what || s.place || s.addr).map((s) => [s.time, s.what, s.place, s.addr]),
     go: P.travel, rs: (P.rsvpPhone || '').replace(/[^\d+]/g, ''), rb: P.rsvpBy,
+    bp: (P.barPhone || '').replace(/[^\d+]/g, ''),
     fh: [P.foodHead, P.sweetHead, P.drinkHead],
     f: (P.food || []).filter((f) => (f.name || '').trim()).map((f) => [f.sweet ? 1 : 0, f.name, f.desc]) };
+  if (!d.bp) delete d.bp;
   if (P.give && P.give.url) d.gv = [P.give.title, P.give.note, P.give.url, P.give.btn || 'Open the list'];
   return d;
 };
