@@ -196,6 +196,93 @@ window.AL_COURSE_DEFAULT = { 'Welcome drink': 'aperitif', 'Appetizer': 'salty', 
   window.AL_PARTY_PRESETS = [];
 })();
 
+// Down the Danube: one drink for each stop from Vienna to Belgrade, each
+// followed by its zero-proof partner. Batina and Ilok share a cruise day.
+(function () {
+  const ING = window.AL_INGREDIENTS;
+  ING['plum-brandy'] = { label: 'Plum Brandy (Šljivovica)', group: 'Spirits' };
+  ING['gewurztraminer'] = { label: 'Gewürztraminer', group: 'Wine' };
+  ING['apricot-nectar'] = { label: 'Apricot Nectar', group: 'Juices' };
+  ING['white-grape-juice'] = { label: 'White Grape Juice', group: 'Juices' };
+  ING['tart-cherry-juice'] = { label: 'Tart Cherry Juice', group: 'Juices' };
+  ING['lychees'] = { label: 'Canned Lychees', group: 'Fresh & Pantry' };
+  ING['rose-water'] = { label: 'Rose Water', group: 'Fresh & Pantry' };
+  ING['black-tea'] = { label: 'Black Tea', group: 'Fresh & Pantry' };
+  ING['plum-jam'] = { label: 'Plum Jam', group: 'Fresh & Pantry' };
+  ING['rosemary'] = { label: 'Fresh Rosemary', group: 'Fresh & Pantry' };
+
+  const i = (amt, name, keys, optional) => ({ amt, name, keys, optional: !!optional });
+  const drink = (o) => Object.assign({ base: '', difficulty: 'Beginner', source: '' }, o);
+  const zp = (o) => drink(Object.assign({ base: 'Zero Proof', category: 'Mocktail', zeroProof: true }, o));
+  const SYRUP = 'For the rosemary honey syrup, warm ½ cup honey with ½ cup water and 3 rosemary sprigs, steep 20 minutes off the heat, strain and chill.';
+
+  window.AL_RECIPES.push(
+    // Vienna
+    drink({ id: 'danube-maria-theresia', name: 'Iced Maria Theresia', base: 'Specialty', category: 'Dessert', glass: 'Coupe Glass', method: 'Shake', garnish: 'Orange zest',
+      guest: 'Espresso and orange liqueur under soft cream.',
+      steps: 'Lightly whip the cream until it just thickens. Shake the espresso, triple sec and syrup with ice. Strain into a coupe and spoon the cream on top.',
+      ingredients: [i('2 oz', 'Fresh Espresso', ['espresso']), i('1 oz', 'Triple Sec', ['triple-sec']), i('¼ oz', 'Simple Syrup', ['simple-syrup']), i('¾ oz', 'Heavy Cream, lightly whipped', ['heavy-cream'])] }),
+    zp({ id: 'zp-danube-little-maria', name: 'Little Maria', glass: 'Coupe Glass', method: 'Shake', garnish: 'Orange zest',
+      guest: 'Espresso and fresh orange under soft cream.',
+      steps: 'Lightly whip the cream until it just thickens. Shake the espresso, orange juice and syrup with ice. Strain into a coupe and spoon the cream on top. Decaf works.',
+      ingredients: [i('2 oz', 'Fresh Espresso', ['espresso']), i('1 oz', 'Orange Juice', ['orange-juice']), i('½ oz', 'Simple Syrup', ['simple-syrup']), i('¾ oz', 'Heavy Cream, lightly whipped', ['heavy-cream'])] }),
+    // Bratislava
+    drink({ id: 'danube-juniper-collins', name: 'Bratislava Juniper Collins', base: 'Gin', category: 'Highball', glass: 'Highball Glass', method: 'Shake', garnish: 'Rosemary sprig',
+      guest: 'Gin, lemon and rosemary honey over soda.',
+      steps: `Shake the gin, lemon juice and syrup with ice. Strain over fresh ice and top with club soda. ${SYRUP}`,
+      ingredients: [i('2 oz', 'Gin or borovička', ['gin']), i('¾ oz', 'Lemon Juice', ['lemon-juice']), i('¾ oz', 'Rosemary Honey Syrup', ['honey-syrup']), i('3 oz', 'Club Soda', ['club-soda']), i('1 sprig', 'Fresh Rosemary, plus more for the syrup', ['rosemary'])] }),
+    zp({ id: 'zp-danube-rosemary-tonic', name: 'Rosemary Tonic', glass: 'Highball Glass', method: 'Build', garnish: 'Rosemary sprig',
+      guest: 'Rosemary honey and lemon over tonic.',
+      steps: `Fill the glass with ice. Add the syrup and lemon juice, top with tonic and stir once. ${SYRUP}`,
+      ingredients: [i('1 oz', 'Rosemary Honey Syrup', ['honey-syrup']), i('1 oz', 'Lemon Juice', ['lemon-juice']), i('4 oz', 'Tonic Water', ['tonic']), i('1 sprig', 'Fresh Rosemary, plus more for the syrup', ['rosemary'])] }),
+    // Budapest
+    drink({ id: 'danube-apricot-froccs', name: 'Apricot Fröccs', base: 'Wine', category: 'Spritz', glass: 'Wine Glass', method: 'Build', garnish: '',
+      guest: 'White wine, soda and a pour of apricot.',
+      steps: 'Fill the glass with ice. Add the cold wine, club soda and apricot nectar, then stir once.',
+      ingredients: [i('4 oz', 'Dry White Wine', ['dry-white-wine']), i('2 oz', 'Club Soda', ['club-soda']), i('1 oz', 'Apricot Nectar', ['apricot-nectar'])] }),
+    zp({ id: 'zp-danube-apricot-fizz', name: 'Apricot Fizz', glass: 'Wine Glass', method: 'Build', garnish: '',
+      guest: 'Apricot, lemon and soda.',
+      steps: 'Fill the glass with ice. Add the apricot nectar and lemon juice, then top with club soda.',
+      ingredients: [i('3 oz', 'Apricot Nectar', ['apricot-nectar']), i('½ oz', 'Lemon Juice', ['lemon-juice']), i('3 oz', 'Club Soda', ['club-soda'])] }),
+    // Batina
+    drink({ id: 'danube-vineyard-smash', name: 'Batina Vineyard Smash', base: 'Wine', category: 'Smash', glass: 'Rocks Glass', method: 'Shake', garnish: 'Mint sprig',
+      guest: 'White wine, a little brandy, lemon and mint.',
+      steps: 'Shake everything with ice. Strain over fresh ice.',
+      ingredients: [i('3 oz', 'Dry White Wine', ['dry-white-wine']), i('½ oz', 'Cognac or Brandy', ['cognac']), i('½ oz', 'Lemon Juice', ['lemon-juice']), i('½ oz', 'Honey Syrup', ['honey-syrup']), i('8', 'Mint leaves', ['mint'])] }),
+    zp({ id: 'zp-danube-vineyard-cooler', name: 'Vineyard Cooler', glass: 'Rocks Glass', method: 'Shake', garnish: 'Mint sprig',
+      guest: 'White grape, lemon, mint and soda.',
+      steps: 'Shake the grape juice, lemon juice and mint with ice. Strain over fresh ice and top with club soda.',
+      ingredients: [i('3 oz', 'White Grape Juice', ['white-grape-juice']), i('¾ oz', 'Lemon Juice', ['lemon-juice']), i('8', 'Mint leaves', ['mint']), i('2 oz', 'Club Soda', ['club-soda'])] }),
+    // Ilok
+    drink({ id: 'danube-traminac-royale', name: 'Traminac Royale', base: 'Wine', category: 'Sparkling', glass: 'Champagne Flute', method: 'Stir', garnish: 'Lemon twist',
+      guest: 'Gewürztraminer and Lillet topped with bubbles.',
+      steps: 'Stir the Gewürztraminer, Lillet and lemon juice with ice. Strain into a flute and top with cold sparkling wine.',
+      ingredients: [i('2 oz', 'Gewürztraminer', ['gewurztraminer']), i('½ oz', 'Lillet Blanc', ['lillet-blanc']), i('¼ oz', 'Lemon Juice', ['lemon-juice']), i('2 oz', 'Champagne or Prosecco', ['sparkling-wine'])] }),
+    zp({ id: 'zp-danube-lychee-rose', name: 'Lychee Rose Spritz', glass: 'Wine Glass', method: 'Build', garnish: 'Lychee',
+      guest: 'Lychee, lemon and rose water with soda.',
+      steps: 'Fill the glass with ice. Add the lychee syrup, lemon juice and rose water, then top with club soda and stir once.',
+      ingredients: [i('1 oz', 'Syrup from canned lychees', ['lychees']), i('½ oz', 'Lemon Juice', ['lemon-juice']), i('2 drops', 'Rose Water', ['rose-water']), i('4 oz', 'Club Soda', ['club-soda'])] }),
+    // Novi Sad
+    drink({ id: 'danube-novi-sad-manhattan', name: 'Novi Sad Manhattan', base: 'Whiskey', category: 'Spirit-Forward', glass: 'Coupe Glass', method: 'Stir', garnish: 'Cocktail cherry',
+      guest: 'Rye and sweet herbal wine with bitters.',
+      steps: 'Stir everything with ice until cold. Strain into a coupe.',
+      ingredients: [i('2 oz', 'Rye Whiskey', ['rye']), i('1 oz', 'Sweet Vermouth or bermet', ['sweet-vermouth']), i('2 dashes', 'Angostura Bitters', ['angostura'])] }),
+    zp({ id: 'zp-danube-tea-manhattan', name: 'Black Tea Manhattan', glass: 'Coupe Glass', method: 'Stir', garnish: 'Orange peel',
+      guest: 'Strong black tea and tart cherry, stirred cold.',
+      steps: 'Stir everything with ice until cold. Strain into a coupe. Leave out bitters, because Angostura contains alcohol.',
+      ingredients: [i('2 oz', 'Strong cold black tea', ['black-tea']), i('1 oz', 'Tart Cherry Juice', ['tart-cherry-juice']), i('¼ oz', 'Simple Syrup', ['simple-syrup'])] }),
+    // Belgrade
+    drink({ id: 'danube-plum-toast', name: 'Belgrade Plum Toast', base: 'Specialty', category: 'Sour', glass: 'Coupe Glass', method: 'Shake', garnish: '',
+      guest: 'Plum brandy, plum jam, lemon and honey.',
+      steps: 'Shake everything hard with ice so the jam breaks up. Fine strain into a coupe.',
+      ingredients: [i('1½ oz', 'Plum Brandy (Šljivovica)', ['plum-brandy']), i('¾ oz', 'Lemon Juice', ['lemon-juice']), i('½ oz', 'Honey Syrup', ['honey-syrup']), i('1 tbsp', 'Plum Jam', ['plum-jam'])] }),
+    zp({ id: 'zp-danube-plum-fizz', name: 'Plum Jam Fizz', glass: 'Highball Glass', method: 'Shake', garnish: '',
+      guest: 'Plum jam, lemon and honey topped with soda.',
+      steps: 'Shake the jam, lemon juice and syrup hard with ice. Fine strain over fresh ice and top with club soda.',
+      ingredients: [i('1 tbsp', 'Plum Jam', ['plum-jam']), i('1 oz', 'Lemon Juice', ['lemon-juice']), i('½ oz', 'Honey Syrup', ['honey-syrup']), i('3 oz', 'Club Soda', ['club-soda'])] }),
+  );
+})();
+
 // What a guest sees of a party, without the drinks. Shared by the app and the
 // guest page so a short link can be filled back in from a preset.
 window.AL_partyGuest = function (P) {

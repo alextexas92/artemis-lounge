@@ -165,6 +165,7 @@
       if (w.wish || !(w.count > 0)) return;
       if (w.type === 'Sparkling') s.add('sparkling-wine');
       if (w.type === 'White') s.add('dry-white-wine');
+      if (/gew[uü]rz|traminac/i.test(`${w.grape || ''} ${w.name || ''}`)) s.add('gewurztraminer');
       if (w.type === 'Red') s.add('red-wine');
     });
     return s;
@@ -184,7 +185,7 @@
     const w = whole + (v === 1 ? 1 : 0);
     return (w || !sym ? String(w) : '') + sym;
   }
-  const PLURAL = { dash: 'dashes', barspoon: 'barspoons', cup: 'cups', bottle: 'bottles', leaf: 'leaves', pinch: 'pinches' };
+  const PLURAL = { dash: 'dashes', barspoon: 'barspoons', cup: 'cups', bottle: 'bottles', leaf: 'leaves', pinch: 'pinches', sprig: 'sprigs' };
   function scaleAmt(amt, n) {
     const t = (amt || '').trim();
     if (n === 1 || !t || /^top$/i.test(t)) return t;
@@ -195,7 +196,7 @@
     const b = m[2] ? num(m[2]) * n : null;
     let unit = m[3];
     const top = b || a * n;
-    if (top > 1) unit = unit.replace(/^(dash|barspoon|cup|bottle|pinch)\b/i, (u) => PLURAL[u.toLowerCase()]);
+    if (top > 1) unit = unit.replace(/^(dash|barspoon|cup|bottle|pinch|sprig)\b/i, (u) => PLURAL[u.toLowerCase()]);
     let out = fmt(a * n) + (b ? '-' + fmt(b) : '') + (unit ? ' ' + unit : '');
     if (/^oz$/i.test(unit) && top >= 8) out += ` (about ${fmt(top / 8)} cup${top / 8 > 1 ? 's' : ''})`;
     return out;
@@ -659,6 +660,9 @@
   // Guess the ingredient type from a product name. Word-boundary matches only,
   // so "Original" is never read as gin and "Ginger Beer" never counts as gin.
   const GUESS = [
+    ['slivovitz|slivovic|ljivovica|plum brandy', 'plum-brandy'], ['gew[uü]rz|traminac', 'gewurztraminer'], ['apricot nectar', 'apricot-nectar'],
+    ['white grape juice', 'white-grape-juice'], ['(?:tart|sour) cherry juice', 'tart-cherry-juice'], ['lychees?\\b(?! liqueur)', 'lychees'], ['rose ?water', 'rose-water'],
+    ['black tea', 'black-tea'], ['plum (?:jam|preserves|butter)', 'plum-jam'], ['fresh rosemary|rosemary sprig', 'rosemary'],
     ['kahl[uú]a|coffee liqueur', 'coffee-liqueur'], ['chambord|raspberry liqueur', 'raspberry-liqueur'], ['ginger beer', 'ginger-beer'],
     ['ginger ale', 'ginger-ale'], ['hard seltzer|white claw|truly|high noon', 'hard-seltzer'], ['\\bcider\\b', 'cider'], ['\\b(beer|lager|ipa|stout|porter|pilsner|modelo|corona|michelob|heineken|stella)\\b', 'beer'],
     ['\\bolives?\\b', 'olives'], ['maraschino cherr|cocktail cherr|luxardo cherr', 'cherries'], ['tonic', 'tonic'], ['club soda|soda water|seltzer', 'club-soda'], ['grapefruit soda|squirt|jarritos toronja', 'grapefruit-soda'],
@@ -2180,7 +2184,7 @@
   }
 
   // ── Settings tab ─────────────────────────────────────────────────────────
-  const APP_VERSION = '65';
+  const APP_VERSION = '66';
   // Home screen apps have no reload button, so this pulls the newest files and reloads.
   async function refreshApp() {
     toast('Checking for updates…');
